@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Trophy, MapPin, Calendar, Users, Target, Award, Loader2 } from "lucide-react";
 import { getTournament } from "@/api/tournaments";
@@ -176,63 +177,145 @@ export default function TournamentDetails() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-primary" />
-            <h2 className="font-semibold text-lg">Leaderboard</h2>
-          </div>
-          <p className="text-xs text-muted-foreground">Ranked by total score. Ties broken by highest single-series score, then by best average.</p>
-        </CardHeader>
-        <CardContent>
-          {leaderboard.length > 0 ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-16">Rank</TableHead>
-                    <TableHead>Shooter</TableHead>
-                    <TableHead>Series</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Average</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {leaderboard.map((entry, i) => (
-                    <TableRow key={entry.userId} className={entry.userId === user?.id ? "bg-primary/5" : ""} data-testid={`row-leaderboard-${i}`}>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          {i < 3 ? (
-                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                              i === 0 ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400" :
-                              i === 1 ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" :
-                              "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
-                            }`}>{i + 1}</div>
-                          ) : (
-                            <span className="text-sm text-muted-foreground pl-1.5">{i + 1}</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {getUserName(entry.userId)}
-                        {entry.userId === user?.id && <Badge variant="outline" className="ml-2 text-xs">You</Badge>}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{entry.seriesCount}</TableCell>
-                      <TableCell className="font-semibold font-mono">{entry.totalScore}</TableCell>
-                      <TableCell className="font-mono">{entry.average.toFixed(2)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-              <Target className="w-8 h-8 mb-2" />
-              <p className="text-sm">No results entered yet</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="scores">
+        <TabsList>
+          <TabsTrigger value="scores" data-testid="tab-user-scores">Scores ({results.length})</TabsTrigger>
+          <TabsTrigger value="leaderboard" data-testid="tab-user-leaderboard">Leaderboard</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="scores" className="mt-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <h2 className="font-semibold">All Scores</h2>
+              <p className="text-xs text-muted-foreground">Shot-by-shot results for every participant</p>
+            </CardHeader>
+            <CardContent>
+              {results.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Shooter</TableHead>
+                        <TableHead>Series</TableHead>
+                        <TableHead>Scores</TableHead>
+                        <TableHead>Total</TableHead>
+                        <TableHead>Average</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {results.map((r) => {
+                        let shotArr: number[] = [];
+                        try { shotArr = JSON.parse(r.shots); } catch { /* empty */ }
+                        const isClay = tournament.discipline === "clay";
+                        const maxTotal = isClay ? tournament.shotsPerSeries : tournament.shotsPerSeries * 10;
+                        return (
+                          <TableRow key={r.id} className={r.userId === user?.id ? "bg-primary/5" : ""} data-testid={`row-score-${r.id}`}>
+                            <TableCell className="font-medium">{getUserName(r.userId)}</TableCell>
+                            <TableCell><Badge variant="outline">Series {r.series}</Badge></TableCell>
+                            <TableCell>
+                              {isClay ? (
+                                <div className="flex flex-wrap gap-1 max-w-md">
+                                  {shotArr.map((s, i) => (
+                                    <div
+                                      key={i}
+                                      className={`w-5 h-5 rounded-full ${
+                                        s === 1
+                                          ? "bg-emerald-500"
+                                          : "bg-muted-foreground/15 dark:bg-muted-foreground/10"
+                                      }`}
+                                      title={`Target ${i + 1}: ${s === 1 ? "Hit" : "Miss"}`}
+                                    />
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="flex flex-wrap gap-1">
+                                  {shotArr.map((s, i) => (
+                                    <Badge key={i} variant="secondary" className="text-xs font-mono">{s}</Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-semibold font-mono">
+                              {r.totalScore}
+                              <span className="text-xs text-muted-foreground font-normal">/{maxTotal}</span>
+                            </TableCell>
+                            <TableCell className="font-mono">{r.average.toFixed(2)}</TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Target className="w-8 h-8 mb-2" />
+                  <p className="text-sm">No scores entered yet</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="leaderboard" className="mt-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-primary" />
+                <h2 className="font-semibold">Leaderboard</h2>
+              </div>
+              <p className="text-xs text-muted-foreground">Ranked by total score. Ties broken by highest single-series score, then by best average.</p>
+            </CardHeader>
+            <CardContent>
+              {leaderboard.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-16">Rank</TableHead>
+                        <TableHead>Shooter</TableHead>
+                        <TableHead>Series</TableHead>
+                        <TableHead>Total</TableHead>
+                        <TableHead>Average</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {leaderboard.map((entry, i) => (
+                        <TableRow key={entry.userId} className={entry.userId === user?.id ? "bg-primary/5" : ""} data-testid={`row-leaderboard-${i}`}>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              {i < 3 ? (
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                                  i === 0 ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400" :
+                                  i === 1 ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" :
+                                  "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
+                                }`}>{i + 1}</div>
+                              ) : (
+                                <span className="text-sm text-muted-foreground pl-1.5">{i + 1}</span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {getUserName(entry.userId)}
+                            {entry.userId === user?.id && <Badge variant="outline" className="ml-2 text-xs">You</Badge>}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{entry.seriesCount}</TableCell>
+                          <TableCell className="font-semibold font-mono">{entry.totalScore}</TableCell>
+                          <TableCell className="font-mono">{entry.average.toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Target className="w-8 h-8 mb-2" />
+                  <p className="text-sm">No results entered yet</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
