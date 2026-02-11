@@ -377,11 +377,27 @@ export default function AdminTournamentDetail() {
                             <TableCell className="font-medium">{getUserName(r.userId)}</TableCell>
                             <TableCell><Badge variant="outline">Series {r.series}</Badge></TableCell>
                             <TableCell>
-                              <div className="flex flex-wrap gap-1">
-                                {shotArr.map((s, i) => (
-                                  <Badge key={i} variant="secondary" className="text-xs font-mono">{s}</Badge>
-                                ))}
-                              </div>
+                              {tournament.discipline === "clay" ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {shotArr.map((s, i) => (
+                                    <div
+                                      key={i}
+                                      className={`w-5 h-5 rounded-full ${
+                                        s === 1
+                                          ? "bg-amber-500"
+                                          : "bg-muted-foreground/15 dark:bg-muted-foreground/10"
+                                      }`}
+                                      title={`Target ${i + 1}: ${s === 1 ? "Hit" : "Miss"}`}
+                                    />
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="flex flex-wrap gap-1">
+                                  {shotArr.map((s, i) => (
+                                    <Badge key={i} variant="secondary" className="text-xs font-mono">{s}</Badge>
+                                  ))}
+                                </div>
+                              )}
                             </TableCell>
                             <TableCell className="font-semibold font-mono">
                               {r.totalScore}
@@ -526,7 +542,7 @@ export default function AdminTournamentDetail() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-2">
                   <label className="text-sm font-medium">
-                    {tournament.discipline === "target" ? "Shot Scores (0-10)" : "Hits (0 or 1)"}
+                    {tournament.discipline === "target" ? "Shot Scores (0-10)" : "Targets (click to toggle hit)"}
                   </label>
                   <div className="text-sm text-muted-foreground">
                     Total: <span className="font-semibold text-foreground">{totalScore}</span>
@@ -534,24 +550,45 @@ export default function AdminTournamentDetail() {
                     {" "}&middot;{" "}Avg: <span className="font-semibold text-foreground">{average.toFixed(2)}</span>
                   </div>
                 </div>
-                <div className="grid grid-cols-5 gap-2">
-                  {shots.map((s, i) => (
-                    <div key={i}>
-                      <label className="text-xs text-muted-foreground mb-1 block">
-                        {tournament.discipline === "target" ? `Shot ${i + 1}` : `Target ${i + 1}`}
-                      </label>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={tournament.discipline === "target" ? 10 : 1}
-                        value={s}
-                        onChange={(e) => updateShot(i, e.target.value)}
-                        className="text-center font-mono"
+                {tournament.discipline === "target" ? (
+                  <div className="grid grid-cols-5 gap-2">
+                    {shots.map((s, i) => (
+                      <div key={i}>
+                        <label className="text-xs text-muted-foreground mb-1 block">Shot {i + 1}</label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={10}
+                          value={s}
+                          onChange={(e) => updateShot(i, e.target.value)}
+                          className="text-center font-mono"
+                          data-testid={`input-shot-${i}`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5" data-testid="clay-pigeon-grid">
+                    {shots.map((s, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          const newShots = [...shots];
+                          newShots[i] = newShots[i] === 1 ? 0 : 1;
+                          setShots(newShots);
+                        }}
+                        className={`w-8 h-8 rounded-full border-2 transition-colors ${
+                          s === 1
+                            ? "bg-amber-500 border-amber-500 dark:bg-amber-500 dark:border-amber-500"
+                            : "bg-muted/40 border-muted-foreground/20 dark:bg-muted/30 dark:border-muted-foreground/15"
+                        }`}
+                        title={`Target ${i + 1}: ${s === 1 ? "Hit" : "Miss"}`}
                         data-testid={`input-shot-${i}`}
                       />
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             <div className="flex justify-end gap-2 pt-2">
