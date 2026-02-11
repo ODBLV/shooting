@@ -1,0 +1,81 @@
+You are a senior full-stack developer.
+
+Build a production-ready FRONTEND template for a “Hunters Shooting Range Tournament Management System”.
+
+Tech stack:
+- React (TypeScript, Vite)
+- Tailwind CSS
+- React Router
+- Axios (API-ready structure)
+- Context API for auth
+- No backend implementation (API-ready only, no localStorage as main DB)
+
+IMPORTANT:
+The frontend must be designed to easily connect to a Laravel REST API later. 
+Use a clean service layer (api folder) with functions like:
+- getTournaments()
+- createTournament()
+- getUsers()
+- submitResults()
+- login()
+
+For now, mock API responses inside service files, but structure everything as if real endpoints exist at:
+- /api/login
+- /api/users
+- /api/tournaments
+- /api/results
+
+====================================
+SYSTEM OVERVIEW
+====================================
+
+Roles:
+- Admin (manage users, tournaments, participants, results)
+- User (join tournaments, see personal stats, view rankings)
+
+Disciplines:
+1) Target Shooting
+   - 10 shots
+   - Score per shot: 0–10
+   - Total and average auto-calculated
+
+2) Clay Pigeon Shooting
+   - Default 25 targets
+   - Score = hits
+   - Optional multiple series
+
+====================================
+REQUIRED PAGES
+====================================
+
+Public:
+- Landing page
+- Login page
+
+User Area:
+- Tournament list
+- Tournament details + leaderboard
+- Personal dashboard (per tournament stats, overall averages, best score)
+
+Admin Area:
+- Dashboard overview
+- Manage Users (CRUD UI)
+- Manage Tournaments (CRUD UI)
+- Manage Participants
+- Enter/Edit Results (with validation)
+
+====================================
+ARCHITECTURE REQUIREMENTS
+====================================
+
+- Separate layouts: AdminLayout, UserLayout
+- Reusable UI components (Button, Input, Table, Modal, Card)
+- Type-safe models
+- Centralized API layer
+- Route protection by role
+- Computed rankings and statistics in frontend (temporary)
+- Clean scalable folder structure
+
+Deliver full project structure and all necessary code.
+Document assumptions (tie-break rules, scoring logic).
+Make it modern, clean, responsive and production-ready.
