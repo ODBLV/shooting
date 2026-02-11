@@ -17,6 +17,9 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <Link to="/register">
+              <Button variant="outline" data-testid="button-register-nav">Register</Button>
+            </Link>
             <Link to="/login">
               <Button data-testid="button-login-nav">Sign In</Button>
             </Link>

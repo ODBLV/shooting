@@ -131,7 +131,13 @@ export default function Login() {
                 </Button>
               </form>
             </Form>
-            <div className="mt-6 p-3 rounded-md bg-muted">
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+              Don't have an account?{" "}
+              <Link to="/register" className="text-primary font-medium hover:underline" data-testid="link-register">
+                Create Account
+              </Link>
+            </p>
+            <div className="mt-4 p-3 rounded-md bg-muted">
               <p className="text-xs text-muted-foreground mb-2 font-medium">Demo Accounts:</p>
               <div className="space-y-1 text-xs text-muted-foreground">
                 <p>Admin: <span className="font-mono">admin</span> / <span className="font-mono">admin123</span></p>
