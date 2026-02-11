@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Trophy, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Trophy, Search, Eye } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { Tournament } from "@/types";
 
 const tournamentFormSchema = z.object({
@@ -141,13 +142,16 @@ export default function AdminTournaments() {
                 <TableBody>
                   {filtered.map((t) => (
                     <TableRow key={t.id} data-testid={`row-tournament-${t.id}`}>
-                      <TableCell className="font-medium">{t.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link to={`/admin/tournaments/${t.id}`} className="text-primary hover:underline" data-testid={`link-tournament-${t.id}`}>{t.name}</Link>
+                      </TableCell>
                       <TableCell><Badge variant={t.discipline === "target" ? "default" : "secondary"}>{t.discipline === "target" ? "Target" : "Clay Pigeon"}</Badge></TableCell>
                       <TableCell className="text-muted-foreground">{t.date}</TableCell>
                       <TableCell className="text-muted-foreground">{t.location}</TableCell>
                       <TableCell><Badge variant={t.status === "active" ? "default" : t.status === "completed" ? "secondary" : "outline"}>{t.status}</Badge></TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <Link to={`/admin/tournaments/${t.id}`}><Button size="icon" variant="ghost" data-testid={`button-view-tournament-${t.id}`}><Eye className="w-4 h-4" /></Button></Link>
                           <Button size="icon" variant="ghost" onClick={() => openEdit(t)} data-testid={`button-edit-tournament-${t.id}`}><Pencil className="w-4 h-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => handleDelete(t.id)} data-testid={`button-delete-tournament-${t.id}`}><Trash2 className="w-4 h-4" /></Button>
                         </div>

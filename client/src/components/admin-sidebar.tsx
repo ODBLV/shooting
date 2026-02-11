@@ -55,7 +55,7 @@ export function AdminSidebar() {
             <SidebarMenu>
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton asChild isActive={location.pathname === item.href}>
+                  <SidebarMenuButton asChild isActive={location.pathname === item.href || (item.href === "/admin/tournaments" && location.pathname.startsWith("/admin/tournaments/"))}>
                     <Link to={item.href}>
                       <item.icon className="w-4 h-4" />
                       <span>{item.title}</span>

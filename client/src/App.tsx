@@ -17,6 +17,7 @@ import AdminUsers from "@/pages/admin/users";
 import AdminTournaments from "@/pages/admin/tournaments";
 import AdminParticipants from "@/pages/admin/participants";
 import AdminResults from "@/pages/admin/results";
+import AdminTournamentDetail from "@/pages/admin/tournament-detail";
 import UserDashboard from "@/pages/user/dashboard";
 import UserTournaments from "@/pages/user/tournaments";
 import TournamentDetails from "@/pages/user/tournament-details";
@@ -73,6 +74,7 @@ function AdminLayout() {
                 <Route index element={<AdminDashboard />} />
                 <Route path="users" element={<AdminUsers />} />
                 <Route path="tournaments" element={<AdminTournaments />} />
+                <Route path="tournaments/:id" element={<AdminTournamentDetail />} />
                 <Route path="participants" element={<AdminParticipants />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="*" element={<NotFound />} />
