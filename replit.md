@@ -14,10 +14,12 @@ client/src/
   pages/
     landing.tsx           - Public landing page
     login.tsx             - Login page with demo credentials
+    gallery.tsx            - Tournament photo gallery (template, both roles)
     admin/
       dashboard.tsx       - Admin overview stats
       users.tsx           - User CRUD management
       tournaments.tsx     - Tournament CRUD management
+      tournament-detail.tsx - Tournament detail with shooters/scores/leaderboard tabs
       participants.tsx    - Participant registration
       results.tsx         - Score entry with shot-by-shot input
     user/
