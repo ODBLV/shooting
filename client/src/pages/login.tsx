@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useNavigate, Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +11,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
 import { Crosshair, Loader2, Eye, EyeOff } from "lucide-react";
-import { Link } from "wouter";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -23,44 +20,41 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 export default function Login() {
-  const [, navigate] = useLocation();
-  const { refetchUser } = useAuth();
+  const navigate = useNavigate();
+  const { login } = useAuth();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { username: "", password: "" },
   });
 
-  const loginMutation = useMutation({
-    mutationFn: async (data: LoginForm) => {
-      const res = await apiRequest("POST", "/api/auth/login", data);
-      return res.json();
-    },
-    onSuccess: (data) => {
-      refetchUser();
-      if (data.user?.role === "admin") {
+  async function onSubmit(data: LoginForm) {
+    setIsSubmitting(true);
+    try {
+      const user = await login(data);
+      if (user.role === "admin") {
         navigate("/admin");
       } else {
         navigate("/dashboard");
       }
-    },
-    onError: (error: Error) => {
+    } catch (error: any) {
       toast({
         title: "Login Failed",
-        description: error.message.includes("401")
-          ? "Invalid username or password"
-          : "Something went wrong. Please try again.",
+        description: error.message || "Something went wrong. Please try again.",
         variant: "destructive",
       });
-    },
-  });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="flex items-center justify-between gap-4 px-4 py-3 border-b">
-        <Link href="/">
+        <Link to="/">
           <div className="flex items-center gap-2 cursor-pointer">
             <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center">
               <Crosshair className="w-4 h-4 text-primary-foreground" />
@@ -82,7 +76,7 @@ export default function Login() {
           </CardHeader>
           <CardContent>
             <Form {...form}>
-              <form onSubmit={form.handleSubmit((d) => loginMutation.mutate(d))} className="space-y-4">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="username"
@@ -129,10 +123,10 @@ export default function Login() {
                 <Button
                   type="submit"
                   className="w-full"
-                  disabled={loginMutation.isPending}
+                  disabled={isSubmitting}
                   data-testid="button-login-submit"
                 >
-                  {loginMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                   Sign In
                 </Button>
               </form>

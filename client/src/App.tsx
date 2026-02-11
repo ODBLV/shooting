@@ -1,6 +1,4 @@
-import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/lib/theme-provider";
@@ -21,36 +19,34 @@ import AdminResults from "@/pages/admin/results";
 import UserDashboard from "@/pages/user/dashboard";
 import UserTournaments from "@/pages/user/tournaments";
 import TournamentDetails from "@/pages/user/tournament-details";
-import { useLocation } from "wouter";
-import { useEffect } from "react";
+
+function LoadingScreen() {
+  return (
+    <div className="flex items-center justify-center min-h-screen">
+      <div className="space-y-4 w-full max-w-md px-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+    </div>
+  );
+}
 
 function AuthGuard({ children, requireAdmin }: { children: React.ReactNode; requireAdmin?: boolean }) {
   const { user, isLoading } = useAuth();
-  const [, navigate] = useLocation();
 
-  useEffect(() => {
-    if (!isLoading && !user) {
-      navigate("/login");
-    }
-    if (!isLoading && user && requireAdmin && user.role !== "admin") {
-      navigate("/dashboard");
-    }
-  }, [user, isLoading, navigate, requireAdmin]);
+  const effectiveUser = user || (() => {
+    try {
+      const token = localStorage.getItem("auth_token");
+      const stored = localStorage.getItem("auth_user");
+      if (token && stored) return JSON.parse(stored);
+    } catch {}
+    return null;
+  })();
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="space-y-4 w-full max-w-md px-4">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-3/4" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) return null;
-  if (requireAdmin && user.role !== "admin") return null;
+  if (isLoading) return <LoadingScreen />;
+  if (!effectiveUser) return <Navigate to="/login" replace />;
+  if (requireAdmin && effectiveUser.role !== "admin") return <Navigate to="/dashboard" replace />;
 
   return <>{children}</>;
 }
@@ -72,14 +68,14 @@ function AdminLayout() {
               <ThemeToggle />
             </header>
             <main className="flex-1 overflow-auto">
-              <Switch>
-                <Route path="/admin" component={AdminDashboard} />
-                <Route path="/admin/users" component={AdminUsers} />
-                <Route path="/admin/tournaments" component={AdminTournaments} />
-                <Route path="/admin/participants" component={AdminParticipants} />
-                <Route path="/admin/results" component={AdminResults} />
-                <Route component={NotFound} />
-              </Switch>
+              <Routes>
+                <Route index element={<AdminDashboard />} />
+                <Route path="users" element={<AdminUsers />} />
+                <Route path="tournaments" element={<AdminTournaments />} />
+                <Route path="participants" element={<AdminParticipants />} />
+                <Route path="results" element={<AdminResults />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
             </main>
           </div>
         </div>
@@ -105,12 +101,12 @@ function UserLayout() {
               <ThemeToggle />
             </header>
             <main className="flex-1 overflow-auto">
-              <Switch>
-                <Route path="/dashboard" component={UserDashboard} />
-                <Route path="/tournaments" component={UserTournaments} />
-                <Route path="/tournaments/:id" component={TournamentDetails} />
-                <Route component={NotFound} />
-              </Switch>
+              <Routes>
+                <Route path="dashboard" element={<UserDashboard />} />
+                <Route path="tournaments" element={<UserTournaments />} />
+                <Route path="tournaments/:id" element={<TournamentDetails />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
             </main>
           </div>
         </div>
@@ -119,33 +115,29 @@ function UserLayout() {
   );
 }
 
-function Router() {
+function AppRoutes() {
   return (
-    <Switch>
-      <Route path="/" component={Landing} />
-      <Route path="/login" component={Login} />
-      <Route path="/admin" component={AdminLayout} />
-      <Route path="/admin/:rest*" component={AdminLayout} />
-      <Route path="/dashboard" component={UserLayout} />
-      <Route path="/tournaments/:rest*" component={UserLayout} />
-      <Route path="/tournaments" component={UserLayout} />
-      <Route component={NotFound} />
-    </Switch>
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/admin/*" element={<AdminLayout />} />
+      <Route path="/*" element={<UserLayout />} />
+    </Routes>
   );
 }
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <BrowserRouter>
       <ThemeProvider>
         <TooltipProvider>
           <AuthProvider>
             <Toaster />
-            <Router />
+            <AppRoutes />
           </AuthProvider>
         </TooltipProvider>
       </ThemeProvider>
-    </QueryClientProvider>
+    </BrowserRouter>
   );
 }
 

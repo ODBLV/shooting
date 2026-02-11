@@ -1,9 +1,8 @@
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { getUsers, createUser, updateUser, deleteUser } from "@/api/users";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -15,7 +14,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Users, Search } from "lucide-react";
-import type { User } from "@shared/schema";
 
 const userFormSchema = z.object({
   username: z.string().min(2, "Username must be at least 2 characters"),
@@ -30,52 +28,27 @@ type UserFormData = z.infer<typeof userFormSchema>;
 
 export default function AdminUsers() {
   const [open, setOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState<any>(null);
   const [search, setSearch] = useState("");
+  const [users, setUsers] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
-  const { data: users, isLoading } = useQuery<User[]>({ queryKey: ["/api/users"] });
+  const loadUsers = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      setUsers(await getUsers());
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadUsers(); }, [loadUsers]);
 
   const form = useForm<UserFormData>({
     resolver: zodResolver(userFormSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-      fullName: "",
-      email: "",
-      role: "user",
-      active: true,
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: UserFormData) => apiRequest("POST", "/api/users", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      toast({ title: "User created successfully" });
-      closeDialog();
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (data: UserFormData) =>
-      apiRequest("PATCH", `/api/users/${editingUser!.id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      toast({ title: "User updated successfully" });
-      closeDialog();
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/users/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      toast({ title: "User deleted" });
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    defaultValues: { username: "", password: "", fullName: "", email: "", role: "user", active: true },
   });
 
   function openCreate() {
@@ -84,16 +57,9 @@ export default function AdminUsers() {
     setOpen(true);
   }
 
-  function openEdit(user: User) {
+  function openEdit(user: any) {
     setEditingUser(user);
-    form.reset({
-      username: user.username,
-      password: "",
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      active: user.active,
-    });
+    form.reset({ username: user.username, password: "", fullName: user.fullName, email: user.email, role: user.role, active: user.active });
     setOpen(true);
   }
 
@@ -103,15 +69,36 @@ export default function AdminUsers() {
     form.reset();
   }
 
-  function onSubmit(data: UserFormData) {
-    if (editingUser) {
-      updateMutation.mutate(data);
-    } else {
-      createMutation.mutate(data);
+  async function onSubmit(data: UserFormData) {
+    setIsSaving(true);
+    try {
+      if (editingUser) {
+        await updateUser(editingUser.id, data);
+        toast({ title: "User updated successfully" });
+      } else {
+        await createUser(data as any);
+        toast({ title: "User created successfully" });
+      }
+      closeDialog();
+      loadUsers();
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    } finally {
+      setIsSaving(false);
     }
   }
 
-  const filteredUsers = users?.filter(
+  async function handleDelete(id: string) {
+    try {
+      await deleteUser(id);
+      toast({ title: "User deleted" });
+      loadUsers();
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    }
+  }
+
+  const filteredUsers = users.filter(
     (u) =>
       u.fullName.toLowerCase().includes(search.toLowerCase()) ||
       u.username.toLowerCase().includes(search.toLowerCase()) ||
@@ -135,23 +122,13 @@ export default function AdminUsers() {
         <CardHeader className="pb-3">
           <div className="relative max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Search users..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-              data-testid="input-search-users"
-            />
+            <Input placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" data-testid="input-search-users" />
           </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </div>
-          ) : filteredUsers && filteredUsers.length > 0 ? (
+            <div className="space-y-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+          ) : filteredUsers.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -170,27 +147,12 @@ export default function AdminUsers() {
                       <TableCell className="font-medium">{u.fullName}</TableCell>
                       <TableCell className="text-muted-foreground">{u.username}</TableCell>
                       <TableCell className="text-muted-foreground">{u.email}</TableCell>
-                      <TableCell>
-                        <Badge variant={u.role === "admin" ? "default" : "secondary"}>{u.role}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={u.active ? "default" : "outline"}>
-                          {u.active ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
+                      <TableCell><Badge variant={u.role === "admin" ? "default" : "secondary"}>{u.role}</Badge></TableCell>
+                      <TableCell><Badge variant={u.active ? "default" : "outline"}>{u.active ? "Active" : "Inactive"}</Badge></TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button size="icon" variant="ghost" onClick={() => openEdit(u)} data-testid={`button-edit-user-${u.id}`}>
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => deleteMutation.mutate(u.id)}
-                            data-testid={`button-delete-user-${u.id}`}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(u)} data-testid={`button-edit-user-${u.id}`}><Pencil className="w-4 h-4" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => handleDelete(u.id)} data-testid={`button-delete-user-${u.id}`}><Trash2 className="w-4 h-4" /></Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -215,42 +177,22 @@ export default function AdminUsers() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="fullName" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Full Name</FormLabel>
-                  <FormControl><Input data-testid="input-user-fullname" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
+                <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input data-testid="input-user-fullname" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="username" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Username</FormLabel>
-                  <FormControl><Input data-testid="input-user-username" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
+                <FormItem><FormLabel>Username</FormLabel><FormControl><Input data-testid="input-user-username" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="email" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl><Input type="email" data-testid="input-user-email" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
+                <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" data-testid="input-user-email" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="password" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{editingUser ? "New Password (leave blank to keep)" : "Password"}</FormLabel>
-                  <FormControl><Input type="password" data-testid="input-user-password" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
+                <FormItem><FormLabel>{editingUser ? "New Password (leave blank to keep)" : "Password"}</FormLabel><FormControl><Input type="password" data-testid="input-user-password" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="role" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Role</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger data-testid="select-user-role">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
+                    <FormControl><SelectTrigger data-testid="select-user-role"><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
                       <SelectItem value="user">User</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
@@ -261,13 +203,7 @@ export default function AdminUsers() {
               )} />
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={closeDialog}>Cancel</Button>
-                <Button
-                  type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                  data-testid="button-save-user"
-                >
-                  {editingUser ? "Update" : "Create"}
-                </Button>
+                <Button type="submit" disabled={isSaving} data-testid="button-save-user">{editingUser ? "Update" : "Create"}</Button>
               </div>
             </form>
           </Form>

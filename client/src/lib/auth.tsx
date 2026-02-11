@@ -1,46 +1,74 @@
-import { createContext, useContext, useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getQueryFn } from "./queryClient";
-import type { User } from "@shared/schema";
+import { createContext, useContext, useCallback, useState } from "react";
+import { login as apiLogin, logout as apiLogout } from "../api/auth";
+import type { LoginCredentials } from "../types";
+
+interface AuthUser {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string;
+  role: string;
+  active: boolean;
+}
 
 interface AuthContextType {
-  user: User | null;
+  user: AuthUser | null;
   isLoading: boolean;
   isAdmin: boolean;
+  login: (credentials: LoginCredentials) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refetchUser: () => void;
 }
 
+function getStoredUser(): AuthUser | null {
+  try {
+    const token = localStorage.getItem("auth_token");
+    const userStr = localStorage.getItem("auth_user");
+    if (token && userStr) {
+      return JSON.parse(userStr);
+    }
+  } catch {}
+  return null;
+}
+
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  isLoading: true,
+  isLoading: false,
   isAdmin: false,
+  login: async () => { throw new Error("Not initialized"); },
   logout: async () => {},
   refetchUser: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const queryClient = useQueryClient();
+  const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
 
-  const { data: user, isLoading, refetch } = useQuery<User | null>({
-    queryKey: ["/api/auth/me"],
-    queryFn: getQueryFn({ on401: "returnNull" }),
-  });
+  const refetchUser = useCallback(() => {
+    setUser(getStoredUser());
+  }, []);
+
+  const login = useCallback(async (credentials: LoginCredentials) => {
+    const response = await apiLogin(credentials);
+    const authUser = response.user as AuthUser;
+    setUser(authUser);
+    return authUser;
+  }, []);
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-    queryClient.clear();
+    await apiLogout();
+    setUser(null);
     window.location.href = "/login";
-  }, [queryClient]);
+  }, []);
 
   return (
     <AuthContext.Provider
       value={{
-        user: user ?? null,
-        isLoading,
+        user,
+        isLoading: false,
         isAdmin: user?.role === "admin",
+        login,
         logout,
-        refetchUser: refetch,
+        refetchUser,
       }}
     >
       {children}

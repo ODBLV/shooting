@@ -1,4 +1,4 @@
-import { useLocation, Link } from "wouter";
+import { useLocation, Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import {
   Sidebar,
@@ -26,7 +26,7 @@ const navItems = [
 ];
 
 export function UserSidebar() {
-  const [location] = useLocation();
+  const location = useLocation();
   const { user, logout } = useAuth();
 
   return (
@@ -49,8 +49,8 @@ export function UserSidebar() {
             <SidebarMenu>
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton asChild isActive={location === item.href || (item.href === "/tournaments" && location.startsWith("/tournaments/"))}>
-                    <Link href={item.href}>
+                  <SidebarMenuButton asChild isActive={location.pathname === item.href || (item.href === "/tournaments" && location.pathname.startsWith("/tournaments/"))}>
+                    <Link to={item.href}>
                       <item.icon className="w-4 h-4" />
                       <span>{item.title}</span>
                     </Link>

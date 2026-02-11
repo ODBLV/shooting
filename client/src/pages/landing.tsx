@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -17,7 +17,7 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link href="/login">
+            <Link to="/login">
               <Button data-testid="button-login-nav">Sign In</Button>
             </Link>
           </div>
@@ -40,13 +40,13 @@ export default function Landing() {
               Manage tournaments, track scores, and view real-time leaderboards for target shooting and clay pigeon competitions. Built for clubs and ranges.
             </p>
             <div className="flex flex-wrap items-center gap-3 mt-8">
-              <Link href="/login">
+              <Link to="/login">
                 <Button size="lg" data-testid="button-get-started">
                   Get Started
                   <ChevronRight className="w-4 h-4 ml-1" />
                 </Button>
               </Link>
-              <Link href="/login">
+              <Link to="/login">
                 <Button size="lg" variant="outline" data-testid="button-view-tournaments">
                   View Tournaments
                 </Button>

@@ -1,6 +1,5 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { useRoute } from "wouter";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,46 +8,105 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Trophy, MapPin, Calendar, Users, Target, Award, Loader2 } from "lucide-react";
-import type { Tournament, Participant, Result, User } from "@shared/schema";
+import { getTournament } from "@/api/tournaments";
+import { getParticipants, createParticipant } from "@/api/participants";
+import { getResults } from "@/api/results";
+import { getUsers } from "@/api/users";
+import type { Tournament, Participant, Result } from "@/types";
+
+interface LeaderboardEntry {
+  userId: string;
+  totalScore: number;
+  average: number;
+  seriesCount: number;
+  bestSeriesScore: number;
+}
+
+function computeLeaderboard(results: Result[]): LeaderboardEntry[] {
+  if (!results.length) return [];
+
+  const map = new Map<string, { totalScore: number; totalAvg: number; count: number; bestScore: number }>();
+  results.forEach((r) => {
+    const existing = map.get(r.userId) || { totalScore: 0, totalAvg: 0, count: 0, bestScore: 0 };
+    existing.totalScore += r.totalScore;
+    existing.totalAvg += r.average;
+    existing.count += 1;
+    existing.bestScore = Math.max(existing.bestScore, r.totalScore);
+    map.set(r.userId, existing);
+  });
+
+  const entries: LeaderboardEntry[] = Array.from(map.entries()).map(([userId, data]) => ({
+    userId,
+    totalScore: data.totalScore,
+    average: data.count > 0 ? data.totalAvg / data.count : 0,
+    seriesCount: data.count,
+    bestSeriesScore: data.bestScore,
+  }));
+
+  entries.sort((a, b) => {
+    if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+    if (b.bestSeriesScore !== a.bestSeriesScore) return b.bestSeriesScore - a.bestSeriesScore;
+    return b.average - a.average;
+  });
+
+  return entries;
+}
 
 export default function TournamentDetails() {
-  const [, params] = useRoute("/tournaments/:id");
-  const id = params?.id;
+  const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const { data: tournament, isLoading: tLoading } = useQuery<Tournament>({
-    queryKey: ["/api/tournaments", id],
-    enabled: !!id,
-  });
-  const { data: participants } = useQuery<Participant[]>({ queryKey: ["/api/participants"] });
-  const { data: results } = useQuery<Result[]>({ queryKey: ["/api/results"] });
-  const { data: users } = useQuery<User[]>({ queryKey: ["/api/users"] });
+  const [tournament, setTournament] = useState<Tournament | null>(null);
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isJoining, setIsJoining] = useState(false);
 
-  const tournamentParticipants = participants?.filter((p) => p.tournamentId === id) || [];
-  const tournamentResults = results?.filter((r) => r.tournamentId === id) || [];
-  const isParticipant = tournamentParticipants.some((p) => p.userId === user?.id);
+  useEffect(() => {
+    async function load() {
+      if (!id) return;
+      try {
+        const [t, allP, allR, allU] = await Promise.all([
+          getTournament(id),
+          getParticipants(),
+          getResults(),
+          getUsers(),
+        ]);
+        setTournament(t);
+        setParticipants(allP.filter((p) => p.tournamentId === id));
+        setResults(allR.filter((r) => r.tournamentId === id));
+        setUsers(allU);
+      } catch {
+        setTournament(null);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    load();
+  }, [id]);
 
-  const joinMutation = useMutation({
-    mutationFn: () =>
-      apiRequest("POST", "/api/participants", {
-        tournamentId: id,
-        userId: user?.id,
-        registeredAt: new Date().toISOString(),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/participants"] });
+  const isParticipant = participants.some((p) => p.userId === user?.id);
+  const getUserName = (userId: string) => users.find((u) => u.id === userId)?.fullName || "Unknown";
+  const leaderboard = computeLeaderboard(results);
+
+  async function handleJoin() {
+    if (!id || !user) return;
+    setIsJoining(true);
+    try {
+      await createParticipant({ tournamentId: id, userId: user.id, registeredAt: new Date().toISOString() });
       toast({ title: "Joined tournament successfully" });
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
+      const allP = await getParticipants();
+      setParticipants(allP.filter((p) => p.tournamentId === id));
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    } finally {
+      setIsJoining(false);
+    }
+  }
 
-  const getUserName = (userId: string) =>
-    users?.find((u) => u.id === userId)?.fullName || "Unknown";
-
-  const leaderboard = computeLeaderboard(tournamentResults, tournament);
-
-  if (tLoading) {
+  if (isLoading) {
     return (
       <div className="p-6 space-y-6">
         <Skeleton className="h-8 w-64" />
@@ -80,56 +138,40 @@ export default function TournamentDetails() {
             </Badge>
           </div>
           <h1 className="text-2xl font-bold" data-testid="text-tournament-name">{tournament.name}</h1>
-          {tournament.description && (
-            <p className="text-muted-foreground mt-1">{tournament.description}</p>
-          )}
+          {tournament.description && <p className="text-muted-foreground mt-1">{tournament.description}</p>}
         </div>
         {!isParticipant && tournament.status !== "completed" && user?.role === "user" && (
-          <Button onClick={() => joinMutation.mutate()} disabled={joinMutation.isPending} data-testid="button-join-tournament">
-            {joinMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          <Button onClick={handleJoin} disabled={isJoining} data-testid="button-join-tournament">
+            {isJoining && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Join Tournament
           </Button>
         )}
-        {isParticipant && (
-          <Badge variant="default">Registered</Badge>
-        )}
+        {isParticipant && <Badge variant="default">Registered</Badge>}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
             <Calendar className="w-5 h-5 text-primary flex-shrink-0" />
-            <div>
-              <p className="text-xs text-muted-foreground">Date</p>
-              <p className="text-sm font-medium">{tournament.date}</p>
-            </div>
+            <div><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium">{tournament.date}</p></div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
             <MapPin className="w-5 h-5 text-primary flex-shrink-0" />
-            <div>
-              <p className="text-xs text-muted-foreground">Location</p>
-              <p className="text-sm font-medium">{tournament.location}</p>
-            </div>
+            <div><p className="text-xs text-muted-foreground">Location</p><p className="text-sm font-medium">{tournament.location}</p></div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
             <Users className="w-5 h-5 text-primary flex-shrink-0" />
-            <div>
-              <p className="text-xs text-muted-foreground">Participants</p>
-              <p className="text-sm font-medium">{tournamentParticipants.length} / {tournament.maxParticipants}</p>
-            </div>
+            <div><p className="text-xs text-muted-foreground">Participants</p><p className="text-sm font-medium">{participants.length} / {tournament.maxParticipants}</p></div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
             <Target className="w-5 h-5 text-primary flex-shrink-0" />
-            <div>
-              <p className="text-xs text-muted-foreground">Format</p>
-              <p className="text-sm font-medium">{tournament.seriesCount} series &times; {tournament.shotsPerSeries} {tournament.discipline === "target" ? "shots" : "targets"}</p>
-            </div>
+            <div><p className="text-xs text-muted-foreground">Format</p><p className="text-sm font-medium">{tournament.seriesCount} series &times; {tournament.shotsPerSeries} {tournament.discipline === "target" ? "shots" : "targets"}</p></div>
           </CardContent>
         </Card>
       </div>
@@ -140,9 +182,7 @@ export default function TournamentDetails() {
             <Award className="w-5 h-5 text-primary" />
             <h2 className="font-semibold text-lg">Leaderboard</h2>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Ranked by total score. Ties broken by highest single-series score, then by best average.
-          </p>
+          <p className="text-xs text-muted-foreground">Ranked by total score. Ties broken by highest single-series score, then by best average.</p>
         </CardHeader>
         <CardContent>
           {leaderboard.length > 0 ? (
@@ -159,11 +199,7 @@ export default function TournamentDetails() {
                 </TableHeader>
                 <TableBody>
                   {leaderboard.map((entry, i) => (
-                    <TableRow
-                      key={entry.userId}
-                      className={entry.userId === user?.id ? "bg-primary/5" : ""}
-                      data-testid={`row-leaderboard-${i}`}
-                    >
+                    <TableRow key={entry.userId} className={entry.userId === user?.id ? "bg-primary/5" : ""} data-testid={`row-leaderboard-${i}`}>
                       <TableCell>
                         <div className="flex items-center gap-1">
                           {i < 3 ? (
@@ -171,9 +207,7 @@ export default function TournamentDetails() {
                               i === 0 ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400" :
                               i === 1 ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" :
                               "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400"
-                            }`}>
-                              {i + 1}
-                            </div>
+                            }`}>{i + 1}</div>
                           ) : (
                             <span className="text-sm text-muted-foreground pl-1.5">{i + 1}</span>
                           )}
@@ -181,9 +215,7 @@ export default function TournamentDetails() {
                       </TableCell>
                       <TableCell className="font-medium">
                         {getUserName(entry.userId)}
-                        {entry.userId === user?.id && (
-                          <Badge variant="outline" className="ml-2 text-xs">You</Badge>
-                        )}
+                        {entry.userId === user?.id && <Badge variant="outline" className="ml-2 text-xs">You</Badge>}
                       </TableCell>
                       <TableCell className="text-muted-foreground">{entry.seriesCount}</TableCell>
                       <TableCell className="font-semibold font-mono">{entry.totalScore}</TableCell>
@@ -203,42 +235,4 @@ export default function TournamentDetails() {
       </Card>
     </div>
   );
-}
-
-interface LeaderboardEntry {
-  userId: string;
-  totalScore: number;
-  average: number;
-  seriesCount: number;
-  bestSeriesScore: number;
-}
-
-function computeLeaderboard(results: Result[], tournament?: Tournament | null): LeaderboardEntry[] {
-  if (!results.length) return [];
-
-  const map = new Map<string, { totalScore: number; totalAvg: number; count: number; bestScore: number }>();
-  results.forEach((r) => {
-    const existing = map.get(r.userId) || { totalScore: 0, totalAvg: 0, count: 0, bestScore: 0 };
-    existing.totalScore += r.totalScore;
-    existing.totalAvg += r.average;
-    existing.count += 1;
-    existing.bestScore = Math.max(existing.bestScore, r.totalScore);
-    map.set(r.userId, existing);
-  });
-
-  const entries: LeaderboardEntry[] = Array.from(map.entries()).map(([userId, data]) => ({
-    userId,
-    totalScore: data.totalScore,
-    average: data.count > 0 ? data.totalAvg / data.count : 0,
-    seriesCount: data.count,
-    bestSeriesScore: data.bestScore,
-  }));
-
-  entries.sort((a, b) => {
-    if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-    if (b.bestSeriesScore !== a.bestSeriesScore) return b.bestSeriesScore - a.bestSeriesScore;
-    return b.average - a.average;
-  });
-
-  return entries;
 }

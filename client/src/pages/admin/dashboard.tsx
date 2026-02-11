@@ -1,18 +1,33 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Trophy, Users, Target, ClipboardList, TrendingUp, Calendar } from "lucide-react";
-import type { Tournament, User } from "@shared/schema";
+import { getTournaments } from "@/api/tournaments";
+import { getUsers } from "@/api/users";
+import type { Tournament } from "@/types";
 
 export default function AdminDashboard() {
-  const { data: tournaments, isLoading: tLoading } = useQuery<Tournament[]>({ queryKey: ["/api/tournaments"] });
-  const { data: users, isLoading: uLoading } = useQuery<User[]>({ queryKey: ["/api/users"] });
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const isLoading = tLoading || uLoading;
-  const activeTournaments = tournaments?.filter((t) => t.status === "active") || [];
-  const upcomingTournaments = tournaments?.filter((t) => t.status === "upcoming") || [];
-  const totalUsers = users?.filter((u) => u.role === "user").length || 0;
+  useEffect(() => {
+    async function load() {
+      try {
+        const [t, u] = await Promise.all([getTournaments(), getUsers()]);
+        setTournaments(t);
+        setUsers(u);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    load();
+  }, []);
+
+  const activeTournaments = tournaments.filter((t) => t.status === "active");
+  const upcomingTournaments = tournaments.filter((t) => t.status === "upcoming");
+  const totalUsers = users.filter((u) => u.role === "user").length;
 
   return (
     <div className="p-6 space-y-6">
@@ -22,30 +37,10 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          icon={<Trophy className="w-4 h-4" />}
-          label="Total Tournaments"
-          value={isLoading ? null : String(tournaments?.length || 0)}
-          sub="All time"
-        />
-        <StatCard
-          icon={<Target className="w-4 h-4" />}
-          label="Active Events"
-          value={isLoading ? null : String(activeTournaments.length)}
-          sub="Currently running"
-        />
-        <StatCard
-          icon={<Calendar className="w-4 h-4" />}
-          label="Upcoming"
-          value={isLoading ? null : String(upcomingTournaments.length)}
-          sub="Scheduled"
-        />
-        <StatCard
-          icon={<Users className="w-4 h-4" />}
-          label="Registered Shooters"
-          value={isLoading ? null : String(totalUsers)}
-          sub="Active accounts"
-        />
+        <StatCard icon={<Trophy className="w-4 h-4" />} label="Total Tournaments" value={isLoading ? null : String(tournaments.length)} sub="All time" />
+        <StatCard icon={<Target className="w-4 h-4" />} label="Active Events" value={isLoading ? null : String(activeTournaments.length)} sub="Currently running" />
+        <StatCard icon={<Calendar className="w-4 h-4" />} label="Upcoming" value={isLoading ? null : String(upcomingTournaments.length)} sub="Scheduled" />
+        <StatCard icon={<Users className="w-4 h-4" />} label="Registered Shooters" value={isLoading ? null : String(totalUsers)} sub="Active accounts" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -59,27 +54,17 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-14 w-full" />
-                ))}
-              </div>
-            ) : tournaments && tournaments.length > 0 ? (
+              <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+            ) : tournaments.length > 0 ? (
               <div className="space-y-2">
                 {tournaments.slice(0, 5).map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex items-center justify-between gap-4 p-3 rounded-md bg-muted/50"
-                    data-testid={`card-tournament-${t.id}`}
-                  >
+                  <div key={t.id} className="flex items-center justify-between gap-4 p-3 rounded-md bg-muted/50" data-testid={`card-tournament-${t.id}`}>
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{t.name}</p>
                       <p className="text-xs text-muted-foreground">{t.location} &middot; {t.date}</p>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <Badge variant={t.discipline === "target" ? "default" : "secondary"}>
-                        {t.discipline === "target" ? "Target" : "Clay"}
-                      </Badge>
+                      <Badge variant={t.discipline === "target" ? "default" : "secondary"}>{t.discipline === "target" ? "Target" : "Clay"}</Badge>
                       <StatusBadge status={t.status} />
                     </div>
                   </div>
@@ -101,26 +86,16 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-14 w-full" />
-                ))}
-              </div>
-            ) : users && users.length > 0 ? (
+              <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+            ) : users.length > 0 ? (
               <div className="space-y-2">
                 {users.slice(0, 5).map((u) => (
-                  <div
-                    key={u.id}
-                    className="flex items-center justify-between gap-4 p-3 rounded-md bg-muted/50"
-                    data-testid={`card-user-${u.id}`}
-                  >
+                  <div key={u.id} className="flex items-center justify-between gap-4 p-3 rounded-md bg-muted/50" data-testid={`card-user-${u.id}`}>
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{u.fullName}</p>
                       <p className="text-xs text-muted-foreground">{u.email}</p>
                     </div>
-                    <Badge variant={u.role === "admin" ? "default" : "secondary"}>
-                      {u.role}
-                    </Badge>
+                    <Badge variant={u.role === "admin" ? "default" : "secondary"}>{u.role}</Badge>
                   </div>
                 ))}
               </div>
@@ -142,11 +117,7 @@ function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: s
           <span className="text-xs font-medium text-muted-foreground">{label}</span>
           <div className="text-primary">{icon}</div>
         </div>
-        {value === null ? (
-          <Skeleton className="h-8 w-16" />
-        ) : (
-          <div className="text-2xl font-bold" data-testid={`stat-${label.toLowerCase().replace(/\s/g, "-")}`}>{value}</div>
-        )}
+        {value === null ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold" data-testid={`stat-${label.toLowerCase().replace(/\s/g, "-")}`}>{value}</div>}
         <p className="text-xs text-muted-foreground mt-1">{sub}</p>
       </CardContent>
     </Card>
