@@ -14,9 +14,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ArrowLeft, Plus, Trash2, Pencil, Trophy, Calendar, MapPin,
-  Users, Target, Award, Loader2,
+  Users, Target, Award, Loader2, Camera, Upload, ImagePlus, X,
+  Heart, MessageSquare, User,
 } from "lucide-react";
 import type { Tournament, Participant, Result } from "@/types";
 
@@ -49,6 +51,52 @@ export default function AdminTournamentDetail() {
   const [shots, setShots] = useState<number[]>([]);
   const [editingResult, setEditingResult] = useState<Result | null>(null);
   const [isSavingScore, setIsSavingScore] = useState(false);
+
+  const [galleryUploadOpen, setGalleryUploadOpen] = useState(false);
+  const [galleryCaption, setGalleryCaption] = useState("");
+  const [galleryFile, setGalleryFile] = useState<File | null>(null);
+
+  interface GalleryItem {
+    id: string;
+    caption: string;
+    uploadedBy: string;
+    uploadedAt: string;
+    likes: number;
+    comments: number;
+  }
+
+  const sampleGalleryByTournament: Record<string, GalleryItem[]> = {
+    t1: [
+      { id: "g1", caption: "Winner taking the final shot", uploadedBy: "John Doe", uploadedAt: "2026-01-15", likes: 12, comments: 3 },
+      { id: "g2", caption: "All participants lined up at the range", uploadedBy: "Alice Smith", uploadedAt: "2026-01-16", likes: 8, comments: 1 },
+      { id: "g3", caption: "Perfect 100 score target sheet", uploadedBy: "Bob Wilson", uploadedAt: "2026-01-17", likes: 19, comments: 4 },
+    ],
+    t2: [
+      { id: "g4", caption: "Clay pigeon mid-flight during qualifier", uploadedBy: "Alice Smith", uploadedAt: "2026-01-20", likes: 15, comments: 2 },
+      { id: "g5", caption: "Awards ceremony for top three", uploadedBy: "John Doe", uploadedAt: "2026-01-21", likes: 31, comments: 5 },
+    ],
+  };
+  const galleryItems = id ? (sampleGalleryByTournament[id] || []) : [];
+
+  function getPlaceholderGradient(gid: string) {
+    const gradients = [
+      "from-emerald-800/60 to-teal-900/80",
+      "from-sky-800/60 to-blue-900/80",
+      "from-amber-800/60 to-orange-900/80",
+      "from-violet-800/60 to-purple-900/80",
+      "from-rose-800/60 to-pink-900/80",
+      "from-slate-700/60 to-gray-900/80",
+    ];
+    const idx = parseInt(gid.replace("g", "")) - 1;
+    return gradients[idx % gradients.length];
+  }
+
+  function handleGalleryUpload() {
+    toast({ title: "Photo uploaded", description: "Your photo has been added to the gallery." });
+    setGalleryUploadOpen(false);
+    setGalleryCaption("");
+    setGalleryFile(null);
+  }
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -281,6 +329,7 @@ export default function AdminTournamentDetail() {
           <TabsTrigger value="shooters" data-testid="tab-shooters">Shooters ({participants.length})</TabsTrigger>
           <TabsTrigger value="scores" data-testid="tab-scores">Scores ({results.length})</TabsTrigger>
           <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">Leaderboard</TabsTrigger>
+          <TabsTrigger value="gallery" data-testid="tab-gallery">Gallery ({galleryItems.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="shooters" className="mt-4">
@@ -484,7 +533,113 @@ export default function AdminTournamentDetail() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="gallery" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 pb-3">
+              <div>
+                <h2 className="font-semibold">Tournament Gallery</h2>
+                <p className="text-xs text-muted-foreground">Photos and moments from this tournament</p>
+              </div>
+              <Button onClick={() => { setGalleryCaption(""); setGalleryFile(null); setGalleryUploadOpen(true); }} data-testid="button-upload-photo">
+                <Upload className="w-4 h-4 mr-2" />Upload Photo
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {galleryItems.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {galleryItems.map((item) => (
+                    <div key={item.id} className="overflow-visible" data-testid={`card-gallery-${item.id}`}>
+                      <div className={`relative aspect-[4/3] bg-gradient-to-br ${getPlaceholderGradient(item.id)} rounded-md flex items-center justify-center`}>
+                        <Camera className="w-10 h-10 text-white/30" />
+                      </div>
+                      <div className="pt-2.5 space-y-1.5">
+                        <p className="text-sm leading-snug">{item.caption}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <div className="flex items-center gap-3">
+                            <span className="flex items-center gap-1"><User className="w-3 h-3" />{item.uploadedBy}</span>
+                            <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{item.uploadedAt}</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{item.likes}</span>
+                            <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" />{item.comments}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Camera className="w-8 h-8 mb-2" />
+                  <p className="text-sm">No photos yet</p>
+                  <p className="text-xs mt-1">Be the first to share a moment from this tournament</p>
+                  <Button variant="outline" className="mt-3" onClick={() => { setGalleryCaption(""); setGalleryFile(null); setGalleryUploadOpen(true); }}>
+                    <Upload className="w-4 h-4 mr-2" />Upload First Photo
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      <Dialog open={galleryUploadOpen} onOpenChange={setGalleryUploadOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Upload Tournament Photo</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Photo</label>
+              <div
+                className="border-2 border-dashed rounded-md p-6 flex flex-col items-center justify-center cursor-pointer hover-elevate"
+                onClick={() => document.getElementById("gallery-file-input")?.click()}
+                data-testid="dropzone-photo"
+              >
+                {galleryFile ? (
+                  <div className="flex items-center gap-2">
+                    <ImagePlus className="w-5 h-5 text-primary" />
+                    <span className="text-sm font-medium">{galleryFile.name}</span>
+                    <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setGalleryFile(null); }}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <ImagePlus className="w-8 h-8 text-muted-foreground mb-2" />
+                    <p className="text-sm text-muted-foreground">Click to select a photo</p>
+                    <p className="text-xs text-muted-foreground mt-1">JPG, PNG up to 10MB</p>
+                  </>
+                )}
+              </div>
+              <input
+                id="gallery-file-input"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
+                data-testid="input-file-photo"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Caption</label>
+              <Textarea
+                placeholder="Describe this moment..."
+                value={galleryCaption}
+                onChange={(e) => setGalleryCaption(e.target.value)}
+                className="resize-none"
+                rows={3}
+                data-testid="input-caption"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setGalleryUploadOpen(false)}>Cancel</Button>
+              <Button onClick={handleGalleryUpload} disabled={!galleryFile} data-testid="button-confirm-upload">
+                <Upload className="w-4 h-4 mr-2" />Upload
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={addShooterOpen} onOpenChange={setAddShooterOpen}>
         <DialogContent>

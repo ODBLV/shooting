@@ -21,7 +21,6 @@ import AdminTournamentDetail from "@/pages/admin/tournament-detail";
 import UserDashboard from "@/pages/user/dashboard";
 import UserTournaments from "@/pages/user/tournaments";
 import TournamentDetails from "@/pages/user/tournament-details";
-import Gallery from "@/pages/gallery";
 
 function LoadingScreen() {
   return (
@@ -78,7 +77,6 @@ function AdminLayout() {
                 <Route path="tournaments/:id" element={<AdminTournamentDetail />} />
                 <Route path="participants" element={<AdminParticipants />} />
                 <Route path="results" element={<AdminResults />} />
-                <Route path="gallery" element={<Gallery />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>
@@ -110,7 +108,6 @@ function UserLayout() {
                 <Route path="dashboard" element={<UserDashboard />} />
                 <Route path="tournaments" element={<UserTournaments />} />
                 <Route path="tournaments/:id" element={<TournamentDetails />} />
-                <Route path="gallery" element={<Gallery />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>

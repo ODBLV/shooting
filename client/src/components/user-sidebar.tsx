@@ -18,13 +18,11 @@ import {
   Trophy,
   LogOut,
   Crosshair,
-  Camera,
 } from "lucide-react";
 
 const navItems = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { title: "Tournaments", href: "/tournaments", icon: Trophy },
-  { title: "Gallery", href: "/gallery", icon: Camera },
 ];
 
 export function UserSidebar() {

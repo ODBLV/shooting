@@ -21,7 +21,6 @@ import {
   ClipboardList,
   LogOut,
   Crosshair,
-  Camera,
 } from "lucide-react";
 
 const navItems = [
@@ -30,7 +29,6 @@ const navItems = [
   { title: "Tournaments", href: "/admin/tournaments", icon: Trophy },
   { title: "Participants", href: "/admin/participants", icon: ClipboardList },
   { title: "Results", href: "/admin/results", icon: Target },
-  { title: "Gallery", href: "/admin/gallery", icon: Camera },
 ];
 
 export function AdminSidebar() {
