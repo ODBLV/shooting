@@ -9,13 +9,60 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
-import { Crosshair, Loader2, Eye, EyeOff, UserPlus } from "lucide-react";
+import { Crosshair, Loader2, Eye, EyeOff, UserPlus, ChevronDown, Check } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
+function FlagLV({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 14" fill="none">
+      <rect width="20" height="14" rx="1" fill="#9E3039" />
+      <rect y="5" width="20" height="4" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+function FlagEE({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 14" fill="none">
+      <rect width="20" height="4.67" fill="#0072CE" />
+      <rect y="4.67" width="20" height="4.67" fill="#000000" />
+      <rect y="9.33" width="20" height="4.67" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+function FlagLT({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 14" fill="none">
+      <rect width="20" height="4.67" fill="#FFB81C" />
+      <rect y="4.67" width="20" height="4.67" fill="#046A38" />
+      <rect y="9.33" width="20" height="4.67" fill="#BE3A34" />
+    </svg>
+  );
+}
+
+const flagComponents: Record<string, ({ className }: { className?: string }) => JSX.Element> = {
+  LV: FlagLV,
+  EE: FlagEE,
+  LT: FlagLT,
+};
+
+const countries = [
+  { code: "LV", name: "Latvia" },
+  { code: "EE", name: "Estonia" },
+  { code: "LT", name: "Lithuania" },
+];
 
 const registerSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
   username: z.string().min(3, "Username must be at least 3 characters").regex(/^[a-zA-Z0-9_]+$/, "Only letters, numbers, and underscores"),
   email: z.string().email("Please enter a valid email address"),
   phone: z.string().optional(),
+  country: z.string().min(1, "Please select a country"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   confirmPassword: z.string().min(1, "Please confirm your password"),
 }).refine((data) => data.password === data.confirmPassword, {
@@ -30,15 +77,16 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
 
   const form = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: "", username: "", email: "", phone: "", password: "", confirmPassword: "" },
+    defaultValues: { fullName: "", username: "", email: "", phone: "", country: "", password: "", confirmPassword: "" },
   });
 
   async function onSubmit(_data: RegisterForm) {
     setIsSubmitting(true);
-    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, 600));
     setIsSubmitting(false);
     toast({
       title: "Registration Submitted",
@@ -124,6 +172,64 @@ export default function Register() {
                       <FormMessage />
                     </FormItem>
                   )}
+                />
+                <FormField
+                  control={form.control}
+                  name="country"
+                  render={({ field }) => {
+                    const selected = countries.find((c) => c.code === field.value);
+                    const SelectedFlag = selected ? flagComponents[selected.code] : null;
+                    return (
+                      <FormItem>
+                        <FormLabel>Country</FormLabel>
+                        <Popover open={countryOpen} onOpenChange={setCountryOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                role="combobox"
+                                className="w-full justify-between font-normal"
+                                data-testid="select-country"
+                              >
+                                {selected ? (
+                                  <span className="flex items-center gap-2">
+                                    {SelectedFlag && <SelectedFlag className="w-5 h-3.5 shrink-0" />}
+                                    {selected.name}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground">Select country</span>
+                                )}
+                                <ChevronDown className="w-4 h-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-1" align="start">
+                            {countries.map((c) => {
+                              const Flag = flagComponents[c.code];
+                              return (
+                                <button
+                                  key={c.code}
+                                  type="button"
+                                  className="flex items-center gap-2 w-full rounded-md px-2 py-2 text-sm hover-elevate cursor-pointer"
+                                  data-testid={`option-country-${c.code}`}
+                                  onClick={() => {
+                                    field.onChange(c.code);
+                                    setCountryOpen(false);
+                                  }}
+                                >
+                                  <Flag className="w-5 h-3.5 shrink-0" />
+                                  <span className="flex-1 text-left">{c.name}</span>
+                                  {field.value === c.code && <Check className="w-4 h-4 text-primary shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
                 />
                 <FormField
                   control={form.control}
