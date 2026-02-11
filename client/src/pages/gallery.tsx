@@ -55,7 +55,7 @@ export default function Gallery() {
     const gradients = [
       "from-emerald-800/60 to-teal-900/80",
       "from-sky-800/60 to-blue-900/80",
-      "from-amber-800/60 to-orange-900/80",
+      "from-emerald-800/60 to-green-900/80",
       "from-violet-800/60 to-purple-900/80",
       "from-rose-800/60 to-pink-900/80",
       "from-slate-700/60 to-gray-900/80",

@@ -82,7 +82,7 @@ export default function AdminTournamentDetail() {
     const gradients = [
       "from-emerald-800/60 to-teal-900/80",
       "from-sky-800/60 to-blue-900/80",
-      "from-amber-800/60 to-orange-900/80",
+      "from-emerald-800/60 to-green-900/80",
       "from-violet-800/60 to-purple-900/80",
       "from-rose-800/60 to-pink-900/80",
       "from-slate-700/60 to-gray-900/80",
@@ -433,7 +433,7 @@ export default function AdminTournamentDetail() {
                                       key={i}
                                       className={`w-5 h-5 rounded-full ${
                                         s === 1
-                                          ? "bg-amber-500"
+                                          ? "bg-emerald-500"
                                           : "bg-muted-foreground/15 dark:bg-muted-foreground/10"
                                       }`}
                                       title={`Target ${i + 1}: ${s === 1 ? "Hit" : "Miss"}`}
@@ -508,7 +508,7 @@ export default function AdminTournamentDetail() {
                               <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
                                 i === 0 ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400" :
                                 i === 1 ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" :
-                                "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400"
+                                "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
                               }`}>{i + 1}</div>
                             ) : (
                               <span className="text-sm text-muted-foreground pl-2">{i + 1}</span>
@@ -735,7 +735,7 @@ export default function AdminTournamentDetail() {
                         }}
                         className={`w-8 h-8 rounded-full border-2 transition-colors ${
                           s === 1
-                            ? "bg-amber-500 border-amber-500 dark:bg-amber-500 dark:border-amber-500"
+                            ? "bg-emerald-500 border-emerald-500 dark:bg-emerald-500 dark:border-emerald-500"
                             : "bg-muted/40 border-muted-foreground/20 dark:bg-muted/30 dark:border-muted-foreground/15"
                         }`}
                         title={`Target ${i + 1}: ${s === 1 ? "Hit" : "Miss"}`}

@@ -206,7 +206,7 @@ export default function TournamentDetails() {
                             <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                               i === 0 ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400" :
                               i === 1 ? "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" :
-                              "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400"
+                              "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
                             }`}>{i + 1}</div>
                           ) : (
                             <span className="text-sm text-muted-foreground pl-1.5">{i + 1}</span>
